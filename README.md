@@ -32,6 +32,26 @@ sets, and each is covered by a test with a hand-derived expected value.
 
 Also added: `typedef struct { … } Name;`, `fgets`, and `stdin`/`stdout`/`stderr`.
 
+## Proof it does not break upstream
+
+`upstream-corpus.js` runs **upstream's own** 51 test programs — the `.cpp` files
+in `unit-tests/` with the inputs and expected outputs recorded in their
+`unit-tests/test.yaml`. The expected values are theirs, not ours.
+
+```
+blaztoma/master @ 26826f5   40 pass / 11 fail  (of 51)
+this branch                 40 pass / 11 fail  (of 51)
+```
+
+Test-by-test identical: the diff of the two result lists is empty. Those 11
+failures are pre-existing on upstream and untouched here. The C work is
+submitted back as [blaztoma/JSCPP#11](https://github.com/blaztoma/JSCPP/pull/11).
+
+```bash
+node upstream-corpus.js          # per test
+node upstream-corpus.js --quiet  # totals only
+```
+
 ## Using it
 
 ```bash
