@@ -29,7 +29,10 @@
     "unit-test": "mocha --require ts-node/register unit-tests/test.ts --bail",
     "integration-test": "mocha --require ts-node/register integration-tests/test.ts --bail",
     "test": "npx concurrently 'npm:*-test'",
-    "prepublish": "grunt build"
+    "prepublish": "grunt build",
+    "build:browser": "node build-browser.mjs",
+    "test:c": "node c-support-tests.js",
+    "test:suite": "node suite.js"
   },
   "nyc": {
     "extension": [
@@ -68,6 +71,7 @@
     "babel-polyfill": "^6.26.0",
     "chai": "^4.3.0",
     "concurrently": "^5.3.0",
+    "esbuild": "^0.28.2",
     "eslint": "^7.20.0",
     "eslint-config-standard": "^16.0.2",
     "eslint-plugin-import": "^2.22.1",

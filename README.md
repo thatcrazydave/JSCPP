@@ -1,3 +1,117 @@
+# JSCPP — with working C
+
+A C and C++ interpreter in JavaScript, with **no server and no toolchain**: the
+program a user types is parsed and executed in their own tab. 88 KB gzipped.
+
+This fork is [blaztoma/JSCPP](https://github.com/blaztoma/JSCPP) (itself a fork
+of [felixhao28/JSCPP](https://github.com/felixhao28/JSCPP)) plus two things:
+
+1. **C++ classes, inheritance, pointers and `new`/`delete`** — submitted upstream
+   as [blaztoma/JSCPP#10](https://github.com/blaztoma/JSCPP/pull/10).
+2. **Plain C that actually works.** Upstream is a C++ interpreter, and the C it
+   ran was not C. See below.
+
+MIT, like upstream. Credit to both projects above; the fixes here are offered
+back on the same terms.
+
+## What the C work fixed
+
+Each of these was found by running the programs a first-year course actually
+sets, and each is covered by a test with a hand-derived expected value.
+
+| Was broken | Why it mattered |
+|---|---|
+| `struct Node { struct Node *next; };` did not parse | No linked list, no tree — the first data structure any C course builds. The elaborated `struct X` form reached declarations and casts but not **members**. |
+| `strcpy(buf, "x"); buf[0] = 'y';` → *"not a left value"* | The destination was written with unmarked cells, so a buffer was readable and printable right up until you wrote to it. `sprintf`, `gets` and `fgets` too. |
+| `while (*p)` never ran; `if (s[0])` was false for `"Ada"` | An array element in a boolean context was cast without being captured, so all seven condition sites saw `undefined`. A pointer condition crashed outright. |
+| `!visited[i]` was **always true** | Silently. A Dijkstra returned two nodes unreachable and a third at the wrong cost, with no error at all. |
+| `while (scanf("%d", &n) == 1)` died on its last read | The standard read-to-end-of-input loop. `scanf` now returns the number of conversions that succeeded, which is what the loop tests. |
+| `malloc`, `calloc`, `realloc`, `free` did not exist | A block carries its byte count on its type, so `int *p = malloc(3 * sizeof(int))` gives three ints rather than twelve chars — and survives an explicit cast. |
+| `scanf`, `gets`, `getchar` always read nothing | `inputbuffer` was initialised empty with the line that fills it commented out, so `cin` worked and every C reader silently did not. |
+| `sizeof` of **any** struct raised "not implemented" | In both languages, not just C. |
+
+Also added: `typedef struct { … } Name;`, `fgets`, and `stdin`/`stdout`/`stderr`.
+
+## Using it
+
+```bash
+npm install
+./rebuild.sh          # regenerates the PEG parsers, then compiles TypeScript
+npm run test:c        # 45 C cases
+npm run test:suite    # 50 C++ class/inheritance/pointer cases
+```
+
+`rebuild.sh` regenerates the parsers **before** compiling, because `tsc` alone
+does not: editing the grammar and running `tsc` leaves the old parser in place
+and the tests then pass against stale code.
+
+### In Node
+
+```js
+const JSCPP = require("./lib/commonjs.js");
+JSCPP.run(source, "input text", { stdio: { write: (s) => process.stdout.write(s) } });
+```
+
+### In a browser
+
+```bash
+npm run build:browser        # -> dist/jscpp.browser.js, 466 KB raw / 88 KB gzip
+```
+
+```js
+const { default: JSCPP } = await import("./jscpp.browser.js");
+
+let out = "";
+let fed = false;
+JSCPP.run(source, () => (fed ? "" : ((fed = true), stdinText)), {
+  stdio: {
+    write: (s) => { out += s; },
+    finishCallback: () => console.log(out),
+    promiseError: (message) => console.error(message),
+  },
+  maxTimeout: 6000,
+});
+```
+
+Two things worth knowing if you are wiring this into an editor:
+
+- **The input argument is a FUNCTION**, not a string. It is called lazily and
+  repeatedly; hand over the whole buffer once and return `""` afterwards, which
+  is what a program reading past the end of its input should see.
+- **Run it in a Web Worker.** `maxTimeout` is a backstop the interpreter checks
+  between steps; a tight loop with no steps can still outlast it, and only
+  `worker.terminate()` stops a runaway with no cooperation from the program.
+  Cap the output too — a `printf` in a loop will otherwise hand a few hundred
+  thousand lines to one DOM node.
+
+## Limits, measured rather than assumed
+
+Each of these is where a real compiler earns its size. They are listed so you
+can put them in your own UI instead of letting a user find them.
+
+| | |
+|---|---|
+| Recursion | about **100 frames** — the interpreter walks a JavaScript stack |
+| Speed | roughly 100× slower than native. `fib(24)` takes ~6s; a 100,000 sieve ~5s |
+| `virtual`, templates, operator overloading, destructors | parse error |
+| Base constructor **with arguments** (`D() : B(5)`) | clear error, not silent |
+| Function pointers | unsupported, so `qsort` cannot be called |
+| `int **`, arrays of pointers | unsupported |
+| `union`, file I/O, the preprocessor beyond `#include` | unsupported |
+| `stringstream` | the include exists; the type is not registered |
+| Unsigned overflow | raises. The config's `"ignore"` does not wrap either — it returns a wrong number — so a refusal is the honest option |
+| A **leading space** inside a string literal | eaten by the preprocessor: `strlen(" ")` is 0 |
+| `private`/`protected`/`const` | parsed, **not enforced** |
+| `free`, `delete` | accepted, reclaim nothing — allocations sit on the JS heap |
+
+The last two are deliberate. Accepting visibility syntax is what lets real class
+bodies through, and enforcing it incorrectly would reject valid code — worse for
+a learner than not enforcing it.
+
+---
+
+## Upstream documentation
+
 # JSCPP
 
 This is a simple C++ interpreter written in JavaScript. It originates from felixhao28 project: https://github.com/felixhao28/JSCPP. It is largely upgraded.

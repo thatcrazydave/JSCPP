@@ -41,3 +41,9 @@ demo/*.js.map
 .tscache
 src/ast.js
 src/prepast.js
+
+# tsc output from the *-tests directories; the .ts files are the source
+integration-tests/*.js
+integration-tests/*.js.map
+unit-tests/*.js
+unit-tests/*.js.map
